@@ -1,0 +1,21 @@
+name: jpl
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 1 * *"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python make_jpl.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f out/jpl.json ]; then exit 0; fi
+          gh release view data >/dev/null 2>&1 || gh release create data --title "JPL data" --notes "JTK app data (source: NASA/JPL NAIF)"
+          gh release upload data out/*.bin --clobber
+          gh release upload data out/jpl.json --clobber
