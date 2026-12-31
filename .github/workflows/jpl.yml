@@ -5,6 +5,7 @@ on:
     - cron: "17 3 1 * *"
 permissions:
   contents: write
+  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,3 +20,20 @@ jobs:
           gh release view data >/dev/null 2>&1 || gh release create data --title "JPL data" --notes "JTK app data (source: NASA/JPL NAIF)"
           gh release upload data out/*.bin --clobber
           gh release upload data out/jpl.json --clobber
+      - name: original बचाउने (Release "source")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view source >/dev/null 2>&1 || gh release create source --latest=false --title "NASA original" --notes "Backup of NASA/JPL NAIF kernels"
+          gh release download data -p jpl.json -O cur.json --clobber
+          de=$(python -c "import json;print(json.load(open('cur.json'))['de'])")
+          have=$(gh release view source --json assets -q '.assets[].name')
+          for f in "de$de.bsp" de441_part-2.bsp; do
+            if echo "$have" | grep -qx "$f"; then echo "$f पहिल्यै छ"; continue; fi
+            [ -f "$f" ] || curl -fL --retry 3 -o "$f" "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/$f"
+            gh release upload source "$f"
+          done
+      - name: महिनावारी तालिका चालु राख्ने
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/jpl.yml/enable"
